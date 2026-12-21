@@ -49,10 +49,15 @@ add_custom_target(sync_test_env
     VERBATIM
 )
 
+if(WIN32)
+    get_directory_property(NEMESIS_PYTHON_DLL DIRECTORY Nemesis_Core_Engine DEFINITION Python_DLL_PATH)
+endif()
+
 add_custom_target(package_release
     COMMAND "${CMAKE_COMMAND}"
         "-DNEMESIS_RELEASE_DIR=${NEMESIS_RELEASE_DIR}"
         "-DNEMESIS_RELEASE_VERSION=${NEMESIS_RELEASE_VERSION}"
+        "-DNEMESIS_PYTHON_DLL=${NEMESIS_PYTHON_DLL}"
         "-DNEMESIS_ASSETS_DIR=${CMAKE_SOURCE_DIR}/assets/nemesis_engine"
         "-DNEMESIS_BASE_MESHES_DIR=${NEMESIS_BASE_MESHES_DIR}"
         "-DNEMESIS_DEPLOY_DIR=${CMAKE_BINARY_DIR}/Deploy"

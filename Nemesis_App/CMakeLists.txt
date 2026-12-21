@@ -19,7 +19,7 @@ set(HeaderFiles
     "include/ModModelHandler.h"
     "include/Translator.h"
     "include/WindowBlurHelper.h"
-    )
+)
 source_group("Header Files" FILES ${HeaderFiles})
 
 set(SourceFiles
@@ -29,7 +29,7 @@ set(SourceFiles
     "src/ModModelHandler.cpp"
     "src/Translator.cpp"
     "src/WindowBlurHelper.cpp"
-    )
+)
 source_group("Source Files" FILES ${SourceFiles})
 
 qt_standard_project_setup()
@@ -41,33 +41,33 @@ qt_add_executable(${PROJECT_NAME}
 
 qt_add_shaders(${PROJECT_NAME} "AppShaders"
     FILES
-        "shaders/BlurEffect.frag"
-        "shaders/BlurEffect.vert"
-        "shaders/ProgressBarCorners.frag"
-        "shaders/ProgressBarCorners.vert"
-        "shaders/ProgressBarFill.frag"
-        "shaders/ProgressBarFill.vert"
+    "shaders/BlurEffect.frag"
+    "shaders/BlurEffect.vert"
+    "shaders/ProgressBarCorners.frag"
+    "shaders/ProgressBarCorners.vert"
+    "shaders/ProgressBarFill.frag"
+    "shaders/ProgressBarFill.vert"
 )
 
 qt_add_resources(${PROJECT_NAME} "AppResources"
     FILES
-        "resources/exit-button.png"
-        "resources/logo-text.png"
-        "resources/logo.png"
-        "resources/icon.png"
+    "resources/exit-button.png"
+    "resources/logo-text.png"
+    "resources/logo.png"
+    "resources/icon.png"
 )
 
 qt_add_qml_module(${PROJECT_NAME}
     URI ${PROJECT_NAME}
     VERSION 1.0
     QML_FILES
-        "qml/Main.qml"
-        "qml/NemesisButton.qml"
-        "qml/NemesisCheckBox.qml"
-        "qml/NemesisScrollBar.qml"
+    "qml/Main.qml"
+    "qml/NemesisButton.qml"
+    "qml/NemesisCheckBox.qml"
+    "qml/NemesisScrollBar.qml"
     SOURCES
-        ${HeaderFiles}
-        ${SourceFiles}
+    ${HeaderFiles}
+    ${SourceFiles}
 )
 
 set_target_properties(${PROJECT_NAME} PROPERTIES
@@ -82,9 +82,9 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 target_include_directories(${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> PUBLIC ${CMAKE_SOURCE_DIR})
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
-        Qt6::Quick
-        Qt6::Multimedia
-        Qt6::Widgets
+    Qt6::Quick
+    Qt6::Multimedia
+    Qt6::Widgets
 )
 
 include(GNUInstallDirs)
@@ -103,15 +103,10 @@ if(WIN32)
         target_link_options(${PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/OPT:REF /OPT:ICF>)
     endif()
 
-    find_program(WINDEPLOYQT_EXE windeployqt6
-        PATHS "$ENV{QtPath}/bin" "$ENV{QT6_INSTALL_DIR}/bin"
-        NO_DEFAULT_PATH
-        DOC "Path to windeployqt6.exe"
-    )
-
-    if(NOT WINDEPLOYQT_EXE)
-        message(FATAL_ERROR "windeployqt6.exe not found. Please ensure it's in your system PATH or defined via QtPath/QT6_INSTALL_DIR environment variables, or update your CMake configuration.")
+    if(NOT TARGET Qt6::windeployqt)
+        message(FATAL_ERROR "Qt6::windeployqt target is not available.")
     endif()
+    set(WINDEPLOYQT_EXE "$<TARGET_FILE:Qt6::windeployqt>")
 
     set(APP_EXE_PATH "$<TARGET_FILE:${PROJECT_NAME}>")
 
@@ -126,6 +121,8 @@ if(WIN32)
     set(DEPLOY_ROOT "${CMAKE_BINARY_DIR}/Deploy") # Base for deployment, typically in build folder
     set(DEPLOY_DIR "${DEPLOY_ROOT}/${PROJECT_NAME}") # Create a subfolder for your app
     file(MAKE_DIRECTORY "${DEPLOY_DIR}") # Ensure the directory exists
+    # Both GUIs share windeployqt's flat plugin layout and adjacent qml directory.
+    configure_file(qt.conf "${DEPLOY_DIR}/qt.conf" COPYONLY)
 
     add_custom_command(
         TARGET ${PROJECT_NAME} POST_BUILD

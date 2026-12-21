@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <QCoreApplication>
 #include <QFile>
 #include <QTextStream>
 #include <QMessageBox>
@@ -71,7 +72,8 @@ AppConfig::~AppConfig()
 {
     if (!IniSettings) return;
 
-    IniSettings->setValue("DataDirectory", getDataDirectory());
+    // Keep automatic detection enabled across launches and VFS profiles.
+    IniSettings->setValue("DataDirectory", DataDirectory);
     IniSettings->setValue("StageDirectory", StageDirectory);
     IniSettings->setValue("Platform", Platform);
     IniSettings->setValue("Width", QString::number(Width));
@@ -100,11 +102,8 @@ QString AppConfig::getDataDirectory() const
 {
     if (!DataDirectory.isEmpty()) return DataDirectory;
 
-#if _WIN32
-    return QString::fromStdWString(std::filesystem::current_path().parent_path());
-#else
-    return QString::fromStdString(std::filesystem::current_path().parent_path());
-#endif
+    // A mod manager may set the working directory to the physical mod folder.
+    return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/..");
 }
 
 QString AppConfig::getStageDirectory() const

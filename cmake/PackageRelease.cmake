@@ -14,6 +14,7 @@
 #   NEMESIS_ENGINE_BIN      - Path to built Nemesis_Engine(.exe)
 #   NEMESIS_HAVOK_BIN       - Path to built Nemesis_Havok(.exe)
 #   NEMESIS_ENGINE_DIR      - Directory containing Nemesis_Engine and runtime libs
+#   NEMESIS_PYTHON_DLL      - Windows Python DLL selected by Python.cmake
 #   NEMESIS_SOURCE_DIR      - Repository root (for LICENSE / README.md)
 
 if(NOT DEFINED NEMESIS_RELEASE_DIR OR "${NEMESIS_RELEASE_DIR}" STREQUAL "")
@@ -63,6 +64,34 @@ if(DEFINED NEMESIS_ENGINE_DIR AND EXISTS "${NEMESIS_ENGINE_DIR}")
     )
     foreach(rt_lib IN LISTS RUNTIME_LIBS)
         file(COPY "${rt_lib}" DESTINATION "${STAGE_ENGINE_DIR}")
+    endforeach()
+endif()
+
+# The engine sets Python home to <exe_dir>/scripts when running hooks.
+if(WIN32)
+    get_filename_component(PY_ROOT "${NEMESIS_PYTHON_DLL}" DIRECTORY)
+    file(GLOB PY_RUNTIME "${PY_ROOT}/python3.dll" "${PY_ROOT}/vcruntime140*.dll")
+    set(PY_EXTENSIONS "${PY_ROOT}/DLLs")
+    if(PY_ROOT MATCHES "/[Pp][Cc][Bb]uild/[^/]+$")
+        set(PY_EXTENSIONS "${PY_ROOT}")
+        get_filename_component(PY_ROOT "${PY_ROOT}/../.." ABSOLUTE)
+    endif()
+    if(NOT EXISTS "${PY_ROOT}/Lib/encodings/__init__.py" OR NOT IS_DIRECTORY "${PY_EXTENSIONS}")
+        message(FATAL_ERROR "Missing Python runtime for ${NEMESIS_PYTHON_DLL}")
+    endif()
+    file(COPY "${NEMESIS_PYTHON_DLL}" ${PY_RUNTIME} DESTINATION "${STAGE_ENGINE_DIR}")
+    file(COPY "${PY_ROOT}/Lib" DESTINATION "${STAGE_ENGINE_DIR}/scripts"
+        PATTERN "site-packages" EXCLUDE
+        PATTERN "__pycache__" EXCLUDE
+        PATTERN "*.pyc" EXCLUDE
+    )
+    file(GLOB PY_MODULES "${PY_EXTENSIONS}/*.pyd" "${PY_EXTENSIONS}/*.dll")
+    file(COPY ${PY_MODULES} DESTINATION "${STAGE_ENGINE_DIR}/scripts/DLLs")
+    foreach(license IN ITEMS LICENSE.txt LICENSE)
+        if(EXISTS "${PY_ROOT}/${license}")
+            file(COPY "${PY_ROOT}/${license}" DESTINATION "${STAGE_ENGINE_DIR}/scripts")
+            break()
+        endif()
     endforeach()
 endif()
 
@@ -166,12 +195,24 @@ foreach(edition_spec IN LISTS RELEASE_EDITIONS)
         file(REMOVE "${ARCHIVE_PATH}")
     endif()
 
-    file(GLOB STAGE_TOP_NAMES RELATIVE "${STAGE_DIR}" "${STAGE_DIR}/*")
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E tar cf "${ARCHIVE_PATH}" --format=zip -- ${STAGE_TOP_NAMES}
-        WORKING_DIRECTORY "${STAGE_DIR}"
-        RESULT_VARIABLE TAR_RESULT
-    )
+    if(WIN32)
+        # CMake's libarchive can reject localized filenames on non-UTF-8 Windows hosts.
+        find_program(POWERSHELL NAMES pwsh powershell REQUIRED)
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E env "NEMESIS_ZIP=${ARCHIVE_PATH}"
+                "${POWERSHELL}" -NoProfile -NonInteractive -Command
+                "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($PWD.Path, $env:NEMESIS_ZIP, 'Optimal', $false, [Text.Encoding]::UTF8)"
+            WORKING_DIRECTORY "${STAGE_DIR}"
+            RESULT_VARIABLE TAR_RESULT
+        )
+    else()
+        file(GLOB STAGE_TOP_NAMES RELATIVE "${STAGE_DIR}" "${STAGE_DIR}/*")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E tar cf "${ARCHIVE_PATH}" --format=zip -- ${STAGE_TOP_NAMES}
+            WORKING_DIRECTORY "${STAGE_DIR}"
+            RESULT_VARIABLE TAR_RESULT
+        )
+    endif()
 
     if(NOT TAR_RESULT EQUAL 0)
         message(FATAL_ERROR "Failed to create release archive: ${ARCHIVE_PATH} (exit ${TAR_RESULT})")

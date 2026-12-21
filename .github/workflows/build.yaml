@@ -1,0 +1,122 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: pwsh
+
+    env:
+      BUILD_DIR: out/build/x64-Release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Setup vcpkg
+        run: |
+          $manifest = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $baseline = $manifest.'builtin-baseline'
+
+          if (-not $baseline) {
+            throw "builtin-baseline is required"
+          }
+
+          $root = "$env:RUNNER_TEMP/vcpkg"
+          $work = "$env:RUNNER_TEMP/v"
+
+          git clone https://github.com/microsoft/vcpkg.git $root
+          git -C $root checkout --detach $baseline
+
+          & "$root/bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          New-Item -ItemType Directory -Force "$work/cache" | Out-Null
+
+          "VCPKG_ROOT=$root" >> $env:GITHUB_ENV
+          "VCPKG_WORK_DIR=$work" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=clear;files,$work/cache,readwrite" >> $env:GITHUB_ENV
+
+      - name: Restore vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.VCPKG_WORK_DIR }}/cache
+          key: vcpkg-${{ runner.os }}-x64-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-x64-
+
+      # https://github.com/actions/runner-images/issues/15367
+      - name: Configure
+        run: |
+          $clang = "$env:VCINSTALLDIR/Tools/Llvm/x64/bin/clang-cl.exe"
+          & $clang --version
+
+          cmake -S . -B "$env:BUILD_DIR" -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_C_COMPILER=$clang" `
+            "-DCMAKE_CXX_COMPILER=$clang" `
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$env:VCPKG_WORK_DIR/b;--x-packages-root=$env:VCPKG_WORK_DIR/p"
+
+      - name: Save vcpkg cache
+        if: ${{ !cancelled() && steps.vcpkg-cache.outputs.cache-hit != 'true' && steps.vcpkg-cache.outputs.cache-primary-key != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.VCPKG_WORK_DIR }}/cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: cmake --build "$env:BUILD_DIR" --parallel
+
+      - name: Package release
+        run: cmake --build "$env:BUILD_DIR" --target package_release
+
+      # - name: Test
+      # run: ctest --test-dir "$env:BUILD_DIR" --output-on-failure
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nemesis-x64-Release
+          path: out/build/x64-Release/release/Nemesis_Unlimited_Behavior_Engine_*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload compile commands
+        uses: actions/upload-artifact@v7
+        with:
+          name: compile-commands
+          path: out/build/x64-Release/compile_commands.json
+          if-no-files-found: error
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-error-logs
+          path: |
+            ${{ env.VCPKG_WORK_DIR }}/b/**/*.log
+            out/build/x64-Release/vcpkg-manifest-install.log
+            out/build/x64-Release/vcpkg_installed/vcpkg/issue_body.md
+            out/build/x64-Release/Testing/Temporary/*.log
+          retention-days: 7

@@ -1,7 +1,6 @@
 import QtQuick.Controls
 import QtQuick
 import QtQuick.Layouts
-import QtMultimedia
 import QtQuick.Window
 import QtQuick.Shapes
 

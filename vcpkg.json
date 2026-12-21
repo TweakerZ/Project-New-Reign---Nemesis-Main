@@ -1,7 +1,46 @@
 {
   "name": "project-new-reign-nemesis",
   "version-string": "1.0.0",
+  "builtin-baseline": "c66f0d1e1b271a42669badc1b820b3b26b25dcb3",
   "dependencies": [
-    "openssl"
+    "openssl",
+    {
+      "name": "qtbase",
+      "features": ["widgets", "windeployqt"]
+    },
+    "qtdeclarative",
+    "qtshadertools",
+    "qtmultimedia"
+  ],
+  "overrides": [
+    {
+      "name": "openssl",
+      "version": "3.5.10"
+    },
+    {
+      "name": "qtbase",
+      "version": "6.12.1",
+      "port-version": 1
+    },
+    {
+      "name": "qtdeclarative",
+      "version": "6.12.1"
+    },
+    {
+      "name": "qtshadertools",
+      "version": "6.12.1"
+    },
+    {
+      "name": "qtmultimedia",
+      "version": "6.12.1"
+    },
+    {
+      "name": "qtlanguageserver",
+      "version": "6.12.1"
+    },
+    {
+      "name": "qtsvg",
+      "version": "6.12.1"
+    }
   ]
 }
