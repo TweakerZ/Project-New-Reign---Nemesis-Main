@@ -66,6 +66,10 @@
             "Variables": [
                 "variable"
             ]
+        },
+        {
+            "Name": "Tn",
+            "IsArray": false
         }
     ]
 }
