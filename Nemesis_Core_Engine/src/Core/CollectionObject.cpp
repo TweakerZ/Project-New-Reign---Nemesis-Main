@@ -9,6 +9,11 @@
 
 namespace ns = nemesis::syntax;
 
+namespace
+{
+    constexpr int MatchResyncLimit = 8;
+}
+
 nemesis::NLine* nemesis::CollectionObject::ObjectMatcher::GoToLine(size_t linenum)
 {
     size_t origin_counter = 0;
@@ -144,6 +149,30 @@ void nemesis::CollectionObject::ObjectMatcher::MatchAndUpdate(const std::string&
 
             new_index_begin = i;
             break;
+        }
+
+        if (!orig_line_ptr->CanMatchUpdate(*line_ptr))
+        {
+            // Classic mods carry an original snapshot of the base they were
+            // written against, and classic never compared its content, it only
+            // counted lines. When the current base has gained lines since the
+            // snapshot was taken, skip ahead over them the same way instead of
+            // rejecting the mod, but only a few lines so a genuinely stale mod
+            // still fails.
+            nemesis::NLine* resynced = nullptr;
+
+            for (int attempt = 0; attempt < MatchResyncLimit; ++attempt)
+            {
+                auto* next = GetNextLine();
+                if (!next) break;
+                if (next->CanMatchUpdate(*line_ptr))
+                {
+                    resynced = next;
+                    break;
+                }
+            }
+
+            if (resynced) orig_line_ptr = resynced;
         }
 
         orig_line_ptr->MatchAndUpdate(mod_code, *line_ptr);

@@ -33,6 +33,7 @@ namespace nemesis
 
         void MatchAndUpdate(const nemesis::NLine& nline);
         void MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline);
+        bool CanMatchUpdate(const nemesis::NLine& nline) const;
 
         virtual void AddModLine(const std::string& modcode,
                                 size_t linenum,

@@ -293,18 +293,26 @@ namespace
     }
 }
 
+bool nemesis::NLine::CanMatchUpdate(const nemesis::NLine& nline) const
+{
+    if (!nline.Value || !Value) return false;
+
+    return !(*Value != *nline.Value) || IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())
+           || IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())
+           || IsNumelementEquivalentLine(Value->ToString(), nline.Value->ToString())
+           || IsNodeReferenceEquivalentLine(Value->ToString(), nline.Value->ToString());
+}
+
 void nemesis::NLine::MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline)
 {
-    if (!nline.Value
-        || (*Value != *nline.Value && !IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())
-            && !IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())
-            && !IsNumelementEquivalentLine(Value->ToString(), nline.Value->ToString())
-            && !IsNodeReferenceEquivalentLine(Value->ToString(), nline.Value->ToString())))
+    if (!CanMatchUpdate(nline))
     {
         throw nemesis::NObjectException(
             "Mod update line to line to does not match (Mod: " + mod_code
             + ", Line: " + (!nline.Value ? "???" : std::to_string(nline.Value->GetLineNumber()))
-            + ", File: " + nemesis::to_utf8_string(nline.Value->GetFilePath()) + ")");
+            + ", File: "
+            + (nline.Value ? nemesis::to_utf8_string(nline.Value->GetFilePath()) : std::string("???"))
+            + ")");
     }
 
     if (nline.ModLines.empty()) return;
