@@ -9,11 +9,6 @@
 
 namespace ns = nemesis::syntax;
 
-namespace
-{
-    constexpr int MatchResyncLimit = 8;
-}
-
 nemesis::NLine* nemesis::CollectionObject::ObjectMatcher::GoToLine(size_t linenum)
 {
     size_t origin_counter = 0;
@@ -157,14 +152,13 @@ void nemesis::CollectionObject::ObjectMatcher::MatchAndUpdate(const std::string&
             // written against, and classic never compared its content, it only
             // counted lines. When the current base has gained lines since the
             // snapshot was taken, skip ahead over them the same way instead of
-            // rejecting the mod, but only a few lines so a genuinely stale mod
-            // still fails.
+            // rejecting the mod. The skip stays inside this node, so a mod
+            // written against a completely different base still fails when no
+            // later line matches.
             nemesis::NLine* resynced = nullptr;
 
-            for (int attempt = 0; attempt < MatchResyncLimit; ++attempt)
+            while (auto* next = GetNextLine())
             {
-                auto* next = GetNextLine();
-                if (!next) break;
                 if (next->CanMatchUpdate(*line_ptr))
                 {
                     resynced = next;
