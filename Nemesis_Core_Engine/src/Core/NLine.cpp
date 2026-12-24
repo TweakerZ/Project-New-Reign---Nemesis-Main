@@ -291,6 +291,33 @@ namespace
         if (a.find('#') == std::string_view::npos || b.find('#') == std::string_view::npos) return false;
         return NormalizeNodeReferenceLine(a) == NormalizeNodeReferenceLine(b);
     }
+
+    bool IsRenamedParameterEquivalentLine(std::string_view a, std::string_view b)
+    {
+        // Classic mod snapshots can predate a Havok field rename, for example
+        // "event" became "contactEvent". Same parameter shape and value under
+        // a different name is the same line for a context line, since the base
+        // content is what gets compiled for it anyway.
+        constexpr std::string_view needle = "<hkparam name=\"";
+
+        auto trim_left = [](std::string_view sv)
+        {
+            while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t')) sv.remove_prefix(1);
+            return sv;
+        };
+
+        a = trim_left(a);
+        b = trim_left(b);
+
+        if (!a.starts_with(needle) || !b.starts_with(needle)) return false;
+
+        size_t qa = a.find('"', needle.size());
+        size_t qb = b.find('"', needle.size());
+
+        if (qa == std::string_view::npos || qb == std::string_view::npos) return false;
+
+        return a.substr(qa + 1) == b.substr(qb + 1);
+    }
 }
 
 bool nemesis::NLine::CanMatchUpdate(const nemesis::NLine& nline) const
@@ -300,7 +327,8 @@ bool nemesis::NLine::CanMatchUpdate(const nemesis::NLine& nline) const
     return !(*Value != *nline.Value) || IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())
            || IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())
            || IsNumelementEquivalentLine(Value->ToString(), nline.Value->ToString())
-           || IsNodeReferenceEquivalentLine(Value->ToString(), nline.Value->ToString());
+           || IsNodeReferenceEquivalentLine(Value->ToString(), nline.Value->ToString())
+           || IsRenamedParameterEquivalentLine(Value->ToString(), nline.Value->ToString());
 }
 
 void nemesis::NLine::MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline)
