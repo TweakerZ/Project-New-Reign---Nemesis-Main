@@ -4,7 +4,13 @@
 #include <iostream>
 #include <sstream>
 
+#ifndef NEMESIS_ENABLE_PYTHON_HOOKS
+#define NEMESIS_ENABLE_PYTHON_HOOKS 1
+#endif
+
+#if NEMESIS_ENABLE_PYTHON_HOOKS
 #include <Python.h>
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -79,6 +85,7 @@ std::string get_memorable_hash(const std::string& data)
     return checksum;
 }
 
+#if NEMESIS_ENABLE_PYTHON_HOOKS
 void change_python_config_settings(std::function<PyStatus()> change_settings)
 {
     PyStatus status = change_settings();
@@ -167,6 +174,7 @@ void run_python_scripts(const std::filesystem::path& libs_dir, const std::filesy
         }
     }
 }
+#endif
 
 #if _WIN32
 BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
@@ -272,9 +280,11 @@ int main(int argc, char* argv[])
                 });
         }
 
-        std::filesystem::path exe_dir     = NemesisInfo::ExeDirectory();
-        std::filesystem::path data_dir    = NemesisInfo::DataPath();
+        std::filesystem::path exe_dir  = NemesisInfo::ExeDirectory();
+        std::filesystem::path data_dir = NemesisInfo::DataPath();
+#if NEMESIS_ENABLE_PYTHON_HOOKS
         std::filesystem::path scripts_dir = exe_dir / LITERAL_PATH("scripts");
+#endif
 
         nemesis::ProgressMeter progress_meter(
             120,
@@ -302,7 +312,9 @@ int main(int argc, char* argv[])
 
         nemesis::EngineContext context;
 
+#if NEMESIS_ENABLE_PYTHON_HOOKS
         run_python_scripts(scripts_dir, scripts_dir / LITERAL_PATH("start"));
+#endif
 
         if (!NemesisInfo::IsNoCache() && !NemesisInfo::IsRebuildCache())
         {
@@ -348,7 +360,9 @@ int main(int argc, char* argv[])
 
         emit_blank_line();
 
+#if NEMESIS_ENABLE_PYTHON_HOOKS
         run_python_scripts(scripts_dir, scripts_dir / LITERAL_PATH("end"));
+#endif
 
         emit_blank_line();
 

@@ -11,11 +11,13 @@ include_directories(include)
 ################################################################################
 # Required packages
 ################################################################################
-if(WIN32)
-    include(Python.cmake)
-else()
-    find_package(Python EXACT 3.12.11 COMPONENTS Interpreter Development.Embed REQUIRED)
-    add_library(Nemesis::Python ALIAS Python::Python) 
+if(NEMESIS_ENABLE_PYTHON_HOOKS)
+    if(WIN32)
+        include(Python.cmake)
+    else()
+        find_package(Python EXACT 3.12.11 COMPONENTS Interpreter Development.Embed REQUIRED)
+        add_library(Nemesis::Python ALIAS Python::Python) 
+    endif()
 endif()
 
 ################################################################################
@@ -474,8 +476,14 @@ target_link_libraries(${PROJECT_NAME}_Lib
     PUBLIC
         nlohmann_json::nlohmann_json
         Nemesis::Havok
-        Nemesis::Python
 )
+
+if(NEMESIS_ENABLE_PYTHON_HOOKS)
+    target_link_libraries(${PROJECT_NAME}_Lib PUBLIC Nemesis::Python)
+    target_compile_definitions(${PROJECT_NAME}_Lib PUBLIC NEMESIS_ENABLE_PYTHON_HOOKS=1)
+else()
+    target_compile_definitions(${PROJECT_NAME}_Lib PUBLIC NEMESIS_ENABLE_PYTHON_HOOKS=0)
+endif()
 
 add_executable(${PROJECT_NAME} "src/main.cpp")
 target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_Lib)
@@ -487,11 +495,13 @@ if(MSVC)
     target_link_options(${PROJECT_NAME} PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Nemesis::Havok>")
     target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/longpath.manifest")
 
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${Python_DLL_PATH}"
-            "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
-    )
+    if(NEMESIS_ENABLE_PYTHON_HOOKS)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${Python_DLL_PATH}"
+                "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+        )
+    endif()
 elseif(AppleClang)
     target_link_options(${PROJECT_NAME} PRIVATE "-Wl,-force_load,$<TARGET_FILE:Nemesis::Havok>")
 else()
@@ -510,11 +520,13 @@ if(BUILD_TESTING)
         target_link_options(${PROJECT_NAME}_Test PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:Nemesis::Havok>")
         target_sources(${PROJECT_NAME}_Test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/longpath.manifest")
 
-        add_custom_command(TARGET ${PROJECT_NAME}_Test POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${Python_DLL_PATH}"
-                "$<TARGET_FILE_DIR:${PROJECT_NAME}_Test>"
-        )
+        if(NEMESIS_ENABLE_PYTHON_HOOKS)
+            add_custom_command(TARGET ${PROJECT_NAME}_Test POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${Python_DLL_PATH}"
+                    "$<TARGET_FILE_DIR:${PROJECT_NAME}_Test>"
+            )
+        endif()
     elseif(AppleClang)
         target_link_options(${PROJECT_NAME}_Test PRIVATE "-Wl,-force_load,$<TARGET_FILE:Nemesis::Havok>")
     else()
