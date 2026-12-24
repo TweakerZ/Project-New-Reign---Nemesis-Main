@@ -243,13 +243,63 @@ namespace
         return eca == std::errc{} && ecb == std::errc{} && pa == a.data() + a.size()
                && pb == b.data() + b.size() && std::isfinite(fa) && std::isfinite(fb) && fa == fb;
     }
+
+    bool IsNumelementEquivalentLine(std::string_view a, std::string_view b)
+    {
+        constexpr std::string_view needle = "numelements=\"";
+        size_t pa = a.find(needle);
+        size_t pb = b.find(needle);
+
+        if (pa == std::string_view::npos || pa != pb) return false;
+
+        size_t qa = a.find('"', pa + needle.size());
+        size_t qb = b.find('"', pb + needle.size());
+
+        if (qa == std::string_view::npos || qb == std::string_view::npos) return false;
+        if (a.substr(0, pa) != b.substr(0, pb) || a.substr(qa) != b.substr(qb)) return false;
+
+        std::string_view va = a.substr(pa + needle.size(), qa - pa - needle.size());
+        std::string_view vb = b.substr(pb + needle.size(), qb - pb - needle.size());
+        return IsStrictSignedInt(va) && IsStrictSignedInt(vb);
+    }
+
+    std::string NormalizeNodeReferenceLine(std::string_view line)
+    {
+        std::string result;
+        result.reserve(line.size());
+
+        for (size_t i = 0; i < line.size();)
+        {
+            if (line[i] == '#' && i + 1 < line.size() && line[i + 1] >= '0' && line[i + 1] <= '9')
+            {
+                result.push_back('#');
+                result.push_back('N');
+                ++i;
+
+                while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
+                continue;
+            }
+
+            result.push_back(line[i++]);
+        }
+
+        return result;
+    }
+
+    bool IsNodeReferenceEquivalentLine(std::string_view a, std::string_view b)
+    {
+        if (a.find('#') == std::string_view::npos || b.find('#') == std::string_view::npos) return false;
+        return NormalizeNodeReferenceLine(a) == NormalizeNodeReferenceLine(b);
+    }
 }
 
 void nemesis::NLine::MatchAndUpdate(const std::string& mod_code, const nemesis::NLine& nline)
 {
     if (!nline.Value
         || (*Value != *nline.Value && !IsMacroEquivalentLine(Value->ToString(), nline.Value->ToString())
-            && !IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())))
+            && !IsFloatEquivalentLine(Value->ToString(), nline.Value->ToString())
+            && !IsNumelementEquivalentLine(Value->ToString(), nline.Value->ToString())
+            && !IsNodeReferenceEquivalentLine(Value->ToString(), nline.Value->ToString())))
     {
         throw nemesis::NObjectException(
             "Mod update line to line to does not match (Mod: " + mod_code
